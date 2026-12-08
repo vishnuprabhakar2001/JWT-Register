@@ -1,6 +1,5 @@
 import mongoose from "mongoose";
 import ApiError from "../utils/ApiError.js";
-import ApiResponse from "../utils/ApiResponse.js";
 import { Grade } from "../models/Grade.js";
 
 const ownerFilter = (currentAdmin) => {
@@ -8,6 +7,26 @@ const ownerFilter = (currentAdmin) => {
   return {
     $or: [{ created_by: adminId }, { created_by: String(adminId) }],
   };
+};
+
+const serializeGrade = (grade, currentAdmin) => {
+  const creatorName =
+    currentAdmin?.actor_name ||
+    currentAdmin?.name ||
+    currentAdmin?.organisation_name ||
+    "Organisation Admin";
+
+  const data = {
+    id: String(grade._id),
+    grade: grade.grade,
+    created_by: creatorName,
+    created_at: grade.created_at ? new Date(grade.created_at).toISOString() : new Date().toISOString(),
+    updated_at: grade.updated_at ? new Date(grade.updated_at).toISOString() : null,
+  };
+  if (grade.section !== undefined && grade.section !== null) {
+    data.section = grade.section;
+  }
+  return data;
 };
 
 export const createGrade = async (req, res) => {
@@ -33,14 +52,13 @@ export const createGrade = async (req, res) => {
     created_by: adminId,
   });
 
-  const data = {
-    id: String(newGrade._id),
-    grade: newGrade.grade,
-    section: newGrade.section,
-    created_at: newGrade.created_at,
-  };
+  const data = serializeGrade(newGrade, current_admin);
 
-  return res.status(201).json(new ApiResponse("Grade created successfully.", data));
+  return res.status(201).json({
+    success: true,
+    message: "Grade created successfully",
+    data,
+  });
 };
 
 export const updateGrade = async (req, res) => {
@@ -64,14 +82,13 @@ export const updateGrade = async (req, res) => {
 
   await grade.save();
 
-  const data = {
-    id: String(grade._id),
-    grade: grade.grade,
-    section: grade.section,
-    updated_at: grade.updated_at,
-  };
+  const data = serializeGrade(grade, current_admin);
 
-  return res.status(200).json(new ApiResponse("Grade updated successfully.", data));
+  return res.status(200).json({
+    success: true,
+    message: "Grade updated successfully",
+    data,
+  });
 };
 
 export const getGradeById = async (req, res) => {
@@ -89,27 +106,28 @@ export const getGradeById = async (req, res) => {
     throw new ApiError(404, "Grade not found.");
   }
 
-  const data = {
-    id: String(grade._id),
-    grade: grade.grade,
-    section: grade.section,
-    created_at: grade.created_at,
-  };
+  const data = serializeGrade(grade, current_admin);
 
-  return res.status(200).json(new ApiResponse("Grade fetched successfully.", data));
+  return res.status(200).json({
+    success: true,
+    message: "Grade retrieved successfully",
+    data,
+  });
 };
 
 export const getAllGrades = async (req, res) => {
   const list = await Grade.find(ownerFilter(req.current_admin)).sort({ created_at: -1 });
 
-  const data = list.map((g) => ({
-    id: String(g._id),
-    grade: g.grade,
-    section: g.section,
-    created_at: g.created_at,
-  }));
+  const grades = list.map((g) => serializeGrade(g, req.current_admin));
 
-  return res.status(200).json(new ApiResponse("Grades fetched successfully.", data));
+  return res.status(200).json({
+    success: true,
+    message: "Grades retrieved successfully",
+    data: {
+      total: grades.length,
+      grades,
+    },
+  });
 };
 
 export const deleteGrade = async (req, res) => {
@@ -119,13 +137,24 @@ export const deleteGrade = async (req, res) => {
   if (!mongoose.Types.ObjectId.isValid(grade_id)) {
     throw new ApiError(400, "Invalid Grade ID.");
   }
-  const result = await Grade.deleteOne({
+  const grade = await Grade.findOne({
     _id: grade_id,
     ...ownerFilter(current_admin),
   });
-  if (result.deletedCount === 0) {
+  if (!grade) {
     throw new ApiError(404, "Grade not found.");
   }
 
-  return res.status(200).json(new ApiResponse("Grade deleted successfully."));
+  const data = serializeGrade(grade, current_admin);
+
+  await Grade.deleteOne({
+    _id: grade_id,
+    ...ownerFilter(current_admin),
+  });
+
+  return res.status(200).json({
+    success: true,
+    message: "Grade deleted successfully",
+    data,
+  });
 };

@@ -67,6 +67,11 @@ export const config = {
   LLM_PROVIDER: process.env.LLM_PROVIDER || "openai",
   OPENAI_MODEL: process.env.OPENAI_MODEL || "gpt-4o-mini",
   OPENAI_API_KEY: process.env.OPENAI_API_KEY || "",
+
+  // Qdrant
+  QDRANT_URL: process.env.QDRANT_URL || "",
+  QDRANT_API_KEY: process.env.QDRANT_API_KEY || "",
+  QDRANT_COLLECTION_NAME: process.env.QDRANT_COLLECTION_NAME || "ReckoMate",
 };
 
 export default config;

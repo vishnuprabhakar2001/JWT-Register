@@ -7,7 +7,7 @@ import {
 
 const router = Router();
 
-router.route("")
+router.route(["", "/"])
   .get(authenticateOrganisationActor, getAllTestResults);
 
 router.route("/:assigned_test_id")

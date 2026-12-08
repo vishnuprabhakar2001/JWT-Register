@@ -16,7 +16,7 @@ import {
 
 const router = Router();
 
-router.route("")
+router.route(["", "/"])
   .post(authenticateOrganisationActor, memoryUpload.single("file"), createBulkCandidateUpload)
   .get(authenticateOrganisationActor, listBulkCandidateUploads);
 

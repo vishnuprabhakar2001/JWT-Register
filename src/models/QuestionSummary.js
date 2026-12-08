@@ -5,7 +5,10 @@ const questionSummarySchema = new mongoose.Schema(
     organisation_admin_id: { type: String, required: true, index: true },
     organisation_id: { type: String, index: true },
     file_id: { type: String, required: true, index: true },
-    summary: { type: String, default: "" },
+    language: { type: String, default: "English" },
+    total_topics: { type: Number, default: 0 },
+    total_points: { type: Number, default: 0 },
+    summary: { type: mongoose.Schema.Types.Mixed, default: [] },
     key_points: { type: [String], default: [] },
   },
   {

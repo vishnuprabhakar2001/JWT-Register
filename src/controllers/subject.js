@@ -1,6 +1,5 @@
 import mongoose from "mongoose";
 import ApiError from "../utils/ApiError.js";
-import ApiResponse from "../utils/ApiResponse.js";
 import { Subject } from "../models/Subject.js";
 import { Grade } from "../models/Grade.js";
 
@@ -8,6 +7,37 @@ const ownerFilter = (currentAdmin) => {
   const adminId = currentAdmin._id;
   return {
     $or: [{ created_by: adminId }, { created_by: String(adminId) }],
+  };
+};
+
+const serializeSubject = async (subject, currentAdmin) => {
+  let gradeValue = null;
+  let sectionValue = null;
+
+  if (subject.grade && mongoose.Types.ObjectId.isValid(subject.grade)) {
+    const gradeDoc = await Grade.findById(subject.grade);
+    if (gradeDoc) {
+      gradeValue = gradeDoc.grade;
+      sectionValue = gradeDoc.section || null;
+    }
+  } else if (typeof subject.grade === "string") {
+    gradeValue = subject.grade;
+  }
+
+  const creatorName =
+    currentAdmin?.actor_name ||
+    currentAdmin?.name ||
+    currentAdmin?.organisation_name ||
+    "Organisation Admin";
+
+  return {
+    id: String(subject._id),
+    subject_name: subject.subject_name,
+    grade: gradeValue,
+    section: sectionValue,
+    created_by: creatorName,
+    created_at: subject.created_at ? new Date(subject.created_at).toISOString() : new Date().toISOString(),
+    updated_at: subject.updated_at ? new Date(subject.updated_at).toISOString() : null,
   };
 };
 
@@ -20,7 +50,6 @@ export const addSubject = async (req, res) => {
     throw new ApiError(400, "Invalid Grade ID.");
   }
 
-  // Ensure grade belongs to this admin
   const grade = await Grade.findOne({
     _id: body.grade,
     ...ownerFilter(current_admin),
@@ -46,14 +75,13 @@ export const addSubject = async (req, res) => {
     created_by: adminId,
   });
 
-  const data = {
-    id: String(newSubject._id),
-    subject_name: newSubject.subject_name,
-    grade: String(newSubject.grade),
-    created_at: newSubject.created_at,
-  };
+  const data = await serializeSubject(newSubject, current_admin);
 
-  return res.status(201).json(new ApiResponse("Subject created successfully.", data));
+  return res.status(201).json({
+    success: true,
+    message: "Subject created successfully",
+    data,
+  });
 };
 
 export const updateSubject = async (req, res) => {
@@ -91,14 +119,13 @@ export const updateSubject = async (req, res) => {
 
   await subject.save();
 
-  const data = {
-    id: String(subject._id),
-    subject_name: subject.subject_name,
-    grade: String(subject.grade),
-    updated_at: subject.updated_at,
-  };
+  const data = await serializeSubject(subject, current_admin);
 
-  return res.status(200).json(new ApiResponse("Subject updated successfully.", data));
+  return res.status(200).json({
+    success: true,
+    message: "Subject updated successfully",
+    data,
+  });
 };
 
 export const getSubjectById = async (req, res) => {
@@ -116,27 +143,31 @@ export const getSubjectById = async (req, res) => {
     throw new ApiError(404, "Subject not found.");
   }
 
-  const data = {
-    id: String(subject._id),
-    subject_name: subject.subject_name,
-    grade: String(subject.grade),
-    created_at: subject.created_at,
-  };
+  const data = await serializeSubject(subject, current_admin);
 
-  return res.status(200).json(new ApiResponse("Subject fetched successfully.", data));
+  return res.status(200).json({
+    success: true,
+    message: "Subject retrieved successfully",
+    data,
+  });
 };
 
 export const getAllSubjects = async (req, res) => {
   const list = await Subject.find(ownerFilter(req.current_admin)).sort({ created_at: -1 });
 
-  const data = list.map((s) => ({
-    id: String(s._id),
-    subject_name: s.subject_name,
-    grade: String(s.grade),
-    created_at: s.created_at,
-  }));
+  const subjects = [];
+  for (const s of list) {
+    subjects.push(await serializeSubject(s, req.current_admin));
+  }
 
-  return res.status(200).json(new ApiResponse("Subjects fetched successfully.", data));
+  return res.status(200).json({
+    success: true,
+    message: "Subjects retrieved successfully",
+    data: {
+      total: subjects.length,
+      subjects,
+    },
+  });
 };
 
 export const deleteSubject = async (req, res) => {
@@ -146,13 +177,24 @@ export const deleteSubject = async (req, res) => {
   if (!mongoose.Types.ObjectId.isValid(subject_id)) {
     throw new ApiError(400, "Invalid Subject ID.");
   }
-  const result = await Subject.deleteOne({
+  const subject = await Subject.findOne({
     _id: subject_id,
     ...ownerFilter(current_admin),
   });
-  if (result.deletedCount === 0) {
+  if (!subject) {
     throw new ApiError(404, "Subject not found.");
   }
 
-  return res.status(200).json(new ApiResponse("Subject deleted successfully."));
+  const data = await serializeSubject(subject, current_admin);
+
+  await Subject.deleteOne({
+    _id: subject_id,
+    ...ownerFilter(current_admin),
+  });
+
+  return res.status(200).json({
+    success: true,
+    message: "Subject deleted successfully",
+    data,
+  });
 };

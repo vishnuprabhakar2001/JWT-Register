@@ -1,6 +1,5 @@
 import mongoose from "mongoose";
 import ApiError from "../utils/ApiError.js";
-import ApiResponse from "../utils/ApiResponse.js";
 import { Notification } from "../models/Notification.js";
 
 export const getUnreadNotificationCount = async (req, res) => {
@@ -14,7 +13,10 @@ export const getUnreadNotificationCount = async (req, res) => {
     is_read: false,
   });
 
-  return res.status(200).json(new ApiResponse("Unread notifications count fetched.", { unread_count: count }));
+  return res.status(200).json({
+    success: true,
+    unread_count: count,
+  });
 };
 
 export const markAllNotificationsRead = async (req, res) => {
@@ -22,12 +24,16 @@ export const markAllNotificationsRead = async (req, res) => {
   const studentId = String(student._id);
   const orgId = String(student.organisation_id || "");
 
-  await Notification.updateMany(
+  const result = await Notification.updateMany(
     { recipient_student_id: studentId, organisation_id: orgId, is_read: false },
-    { $set: { is_read: true } }
+    { $set: { is_read: true, read_at: new Date() } }
   );
 
-  return res.status(200).json(new ApiResponse("All notifications marked as read."));
+  return res.status(200).json({
+    success: true,
+    message: "All notifications marked as read.",
+    modified_count: result.modifiedCount || 0,
+  });
 };
 
 export const listNotifications = async (req, res) => {
@@ -35,22 +41,50 @@ export const listNotifications = async (req, res) => {
   const studentId = String(student._id);
   const orgId = String(student.organisation_id || "");
 
-  const list = await Notification.find({
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
+  const skip = (page - 1) * limit;
+
+  const query = {
     recipient_student_id: studentId,
     organisation_id: orgId,
-  }).sort({ created_at: -1 }).limit(50);
+  };
 
-  const data = list.map((n) => ({
-    notification_id: String(n._id),
-    title: n.title,
-    body: n.body,
-    type: n.type,
-    is_read: n.is_read,
-    data: n.data,
+  const total = await Notification.countDocuments(query);
+  const unreadCount = await Notification.countDocuments({ ...query, is_read: false });
+
+  const list = await Notification.find(query)
+    .sort({ created_at: -1 })
+    .skip(skip)
+    .limit(limit);
+
+  const items = list.map((n) => ({
+    id: String(n._id),
+    type: n.type || "test_assigned",
+    title: n.title || "",
+    message: n.body || n.message || "",
+    test_id: n.data?.test_id,
+    assignment_id: n.data?.assigned_test_id,
+    is_read: Boolean(n.is_read),
+    read_at: n.read_at || null,
     created_at: n.created_at,
   }));
 
-  return res.status(200).json(new ApiResponse("Notifications fetched successfully.", data));
+  return res.status(200).json({
+    success: true,
+    total,
+    unread_count: unreadCount,
+    page,
+    limit,
+    notifications: items,
+    data: {
+      total,
+      unread_count: unreadCount,
+      page,
+      limit,
+      notifications: items,
+    },
+  });
 };
 
 export const markNotificationRead = async (req, res) => {
@@ -64,7 +98,7 @@ export const markNotificationRead = async (req, res) => {
 
   const notif = await Notification.findOneAndUpdate(
     { _id: notification_id, recipient_student_id: studentId },
-    { $set: { is_read: true } },
+    { $set: { is_read: true, read_at: new Date() } },
     { new: true }
   );
   if (!notif) {
@@ -72,9 +106,14 @@ export const markNotificationRead = async (req, res) => {
   }
 
   const data = {
-    notification_id: String(notif._id),
+    id: String(notif._id),
     is_read: notif.is_read,
+    read_at: notif.read_at,
   };
 
-  return res.status(200).json(new ApiResponse("Notification marked as read.", data));
+  return res.status(200).json({
+    success: true,
+    message: "Notification marked as read.",
+    data,
+  });
 };

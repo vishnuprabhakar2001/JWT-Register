@@ -9,7 +9,7 @@ import {
 
 const router = Router();
 
-router.route("")
+router.route(["", "/"])
   .get(authenticateStudent, listNotifications);
 
 router.route("/unread-count")

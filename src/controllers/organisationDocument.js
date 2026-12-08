@@ -1,3 +1,4 @@
+import path from "path";
 import crypto from "crypto";
 import ApiError from "../utils/ApiError.js";
 import ApiResponse from "../utils/ApiResponse.js";
@@ -7,6 +8,48 @@ import { Subject } from "../models/Subject.js";
 import { OrganisationDocument } from "../models/OrganisationDocument.js";
 import { Question } from "../models/Question.js";
 import { QuestionSummary } from "../models/QuestionSummary.js";
+import { generateDeterministicVector, upsertPoints } from "../utils/qdrantClient.js";
+
+async function extractDocumentText(fileBuffer, originalname) {
+  const ext = path.extname(originalname || "").toLowerCase();
+
+  if (ext === ".txt") {
+    return fileBuffer.toString("utf-8");
+  }
+
+  if (ext === ".pdf") {
+    try {
+      const pdfParseModule = await import("pdf-parse");
+      const pdfParse = pdfParseModule.default || pdfParseModule;
+      const data = await pdfParse(fileBuffer);
+      return data.text || "";
+    } catch (err) {
+      console.warn("pdf-parse error:", err.message);
+    }
+  }
+
+  if (ext === ".docx") {
+    try {
+      const mammothModule = await import("mammoth");
+      const mammoth = mammothModule.default || mammothModule;
+      const result = await mammoth.extractRawText({ buffer: fileBuffer });
+      return result.value || "";
+    } catch (err) {
+      console.warn("mammoth error:", err.message);
+    }
+  }
+
+  // Fallback: try utf-8
+  try {
+    const raw = fileBuffer.toString("utf-8");
+    // If the file is binary and contains null bytes, filter or reject
+    if (!raw.includes("\u0000")) {
+      return raw;
+    }
+  } catch {}
+
+  return `Document: ${originalname}`;
+}
 
 function chunkText(text, chunkSize = 800, overlap = 100) {
   const chunks = [];
@@ -52,13 +95,10 @@ export const uploadDocument = async ({ grade_id, subject_id, file, currentAdmin 
   const orgId = String(currentAdmin.organisation_id || adminId);
 
   const fileId = crypto.randomUUID().replace(/-/g, "");
-  let extractedText = "";
+  let extractedText = await extractDocumentText(file.buffer, file.originalname);
 
-  // If text file or utf-8 parseable
-  try {
-    extractedText = file.buffer.toString("utf-8");
-  } catch {
-    extractedText = `Document content for ${file.originalname}`;
+  if (!extractedText || !extractedText.trim()) {
+    throw new ApiError(400, "No readable text was found in the uploaded document.");
   }
 
   const chunks = chunkText(extractedText);
@@ -68,6 +108,33 @@ export const uploadDocument = async ({ grade_id, subject_id, file, currentAdmin 
     cloudinaryRes = await uploadToCloudinary(file.buffer, file.originalname);
   } catch (err) {
     console.warn("Cloudinary document upload warning:", err.message);
+  }
+
+  // Upsert chunks into Qdrant collection
+  try {
+    const qdrantPoints = chunks.map((chunk, idx) => ({
+      id: crypto.randomUUID(),
+      vector: generateDeterministicVector(chunk),
+      payload: {
+        file_id: fileId,
+        organisation_admin_id: String(adminId),
+        organisation_id: orgId,
+        grade_id: String(grade._id),
+        grade: grade.grade,
+        section: grade.section || "",
+        subject_id: String(subject._id),
+        subject_name: subject.subject_name,
+        document_name: file.originalname,
+        source: "organisation_document",
+        chunk_index: idx,
+        text: chunk,
+        created_at: new Date().toISOString(),
+      },
+    }));
+
+    await upsertPoints(qdrantPoints);
+  } catch (err) {
+    console.warn("Qdrant upsert warning:", err.message);
   }
 
   const doc = await OrganisationDocument.create({
@@ -366,7 +433,12 @@ export const getAllDocuments = async (req, res) => {
     created_at: d.created_at,
   }));
 
-  return res.status(200).json(new ApiResponse("Documents fetched successfully.", documents, { count: documents.length }));
+  return res.status(200).json({
+    success: true,
+    count: documents.length,
+    documents,
+    data: documents,
+  });
 };
 
 export const deleteDocument = async (req, res) => {
@@ -375,7 +447,12 @@ export const deleteDocument = async (req, res) => {
     throw new ApiError(400, "file_id is required.");
   }
   const result = await deleteDocuments([fileId.trim()], req.current_admin);
-  return res.status(200).json(new ApiResponse("Document deleted successfully.", result));
+  return res.status(200).json({
+    success: true,
+    message: "Document deletion completed.",
+    ...result,
+    data: result,
+  });
 };
 
 export const bulkDeleteDocuments = async (req, res) => {
@@ -384,5 +461,10 @@ export const bulkDeleteDocuments = async (req, res) => {
     throw new ApiError(400, "file_ids array is required.");
   }
   const result = await deleteDocuments(fileIds, req.current_admin);
-  return res.status(200).json(new ApiResponse("Documents deleted successfully.", result));
+  return res.status(200).json({
+    success: true,
+    message: "Document deletion completed.",
+    ...result,
+    data: result,
+  });
 };

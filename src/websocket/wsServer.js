@@ -336,6 +336,21 @@ export const attachWebSocketServer = (httpServer) => {
   return wss;
 };
 
+export const broadcastChatRoom = (roomId, event, data) => {
+  if (!roomId) return;
+  const sockets = chatRoomSockets.get(String(roomId));
+  if (sockets) {
+    const payload = JSON.stringify({ event, data });
+    for (const client of sockets) {
+      if (client.readyState === WebSocket.OPEN) {
+        try {
+          client.send(payload);
+        } catch {}
+      }
+    }
+  }
+};
+
 export const evictStudent = (studentId, preserveSessionId = null, code = 4001, reason = "LOGGED_IN_ON_ANOTHER_DEVICE") => {
   if (!studentId) return;
   const cleanId = String(studentId).trim();

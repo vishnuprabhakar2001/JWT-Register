@@ -54,14 +54,28 @@ export const getAllReels = async (req, res) => {
   const reels = await Reel.find({ organisation_admin_id: adminId }).sort({ created_at: -1 });
 
   const data = reels.map((r) => ({
+    id: String(r._id),
     reel_id: String(r._id),
-    caption: r.caption,
+    video_file_name: r.video_file_name || "",
+    original_file_name: r.original_file_name || "",
+    caption: r.caption || "",
     video_url: r.video_url,
     thumbnail_url: r.thumbnail_url,
+    duration_seconds: r.duration_seconds || null,
+    file_size_bytes: r.file_size_bytes || null,
+    created_by: String(r.created_by || ""),
     created_at: r.created_at,
+    updated_at: r.updated_at,
   }));
 
-  return res.status(200).json(new ApiResponse("Reels fetched successfully.", data));
+  return res.status(200).json({
+    success: true,
+    message: "Reels retrieved successfully.",
+    data: {
+      total: data.length,
+      reels: data,
+    },
+  });
 };
 
 export const updateReelCaption = async (req, res) => {
@@ -126,15 +140,29 @@ export const getStudentReels = async (req, res) => {
   const savedSet = new Set(savedList.map((s) => s.reel_id));
 
   const data = reels.map((r) => ({
+    id: String(r._id),
     reel_id: String(r._id),
-    caption: r.caption,
+    video_file_name: r.video_file_name || "",
+    original_file_name: r.original_file_name || "",
+    caption: r.caption || "",
     video_url: r.video_url,
     thumbnail_url: r.thumbnail_url,
+    duration_seconds: r.duration_seconds || null,
+    file_size_bytes: r.file_size_bytes || null,
+    created_by: String(r.created_by || ""),
     is_saved: savedSet.has(String(r._id)),
     created_at: r.created_at,
+    updated_at: r.updated_at,
   }));
 
-  return res.status(200).json(new ApiResponse("Reels fetched successfully.", data));
+  return res.status(200).json({
+    success: true,
+    message: "Reels fetched successfully.",
+    data: {
+      total: data.length,
+      reels: data,
+    },
+  });
 };
 
 export const saveReelByStudent = async (req, res) => {
@@ -178,15 +206,30 @@ export const getStudentSavedReels = async (req, res) => {
     const r = reelMap.get(s.reel_id);
     if (r) {
       result.push({
+        id: String(r._id),
         reel_id: String(r._id),
+        video_file_name: r.video_file_name || "",
+        original_file_name: r.original_file_name || "",
         caption: r.caption,
         video_url: r.video_url,
         thumbnail_url: r.thumbnail_url,
+        duration_seconds: r.duration_seconds || null,
+        file_size_bytes: r.file_size_bytes || null,
+        created_by: String(r.created_by || ""),
         is_saved: true,
         saved_at: s.saved_at,
+        created_at: r.created_at,
+        updated_at: r.updated_at,
       });
     }
   }
 
-  return res.status(200).json(new ApiResponse("Saved reels fetched successfully.", result));
+  return res.status(200).json({
+    success: true,
+    message: "Saved reels fetched successfully.",
+    data: {
+      total: result.length,
+      reels: result,
+    },
+  });
 };

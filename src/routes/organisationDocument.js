@@ -10,7 +10,7 @@ import {
 
 const router = Router();
 
-router.route("")
+router.route(["", "/"])
   .post(authenticateOrganisationActor, memoryUpload.single("upload_document"), uploadOrganisationDocument)
   .get(authenticateOrganisationActor, getAllDocuments);
 

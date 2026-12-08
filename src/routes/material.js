@@ -11,8 +11,16 @@ import {
 
 const router = Router();
 
+const uploadMaterialMiddleware = (req, res, next) => {
+  memoryUpload.single("material_file")(req, res, (err) => {
+    if (err) return next(err);
+    if (req.file) return next();
+    memoryUpload.single("file")(req, res, next);
+  });
+};
+
 router.route("/upload_material")
-  .post(authenticateOrganisationActor, memoryUpload.single("material_file"), uploadMaterial);
+  .post(authenticateOrganisationActor, uploadMaterialMiddleware, uploadMaterial);
 
 router.route("/get_all_materials")
   .get(authenticateOrganisationActor, getAllMaterials);

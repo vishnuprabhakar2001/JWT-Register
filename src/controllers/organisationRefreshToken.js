@@ -124,6 +124,9 @@ export const refreshOrganisationSession = async (refreshToken) => {
   const newRefresh = await issueRefreshToken(userId, role, familyId);
 
   return {
+    success: true,
+    message: "Token refreshed successfully.",
+    role,
     access_token: newAccessToken,
     refresh_token: newRefresh.refresh_token,
     token_type: "bearer",

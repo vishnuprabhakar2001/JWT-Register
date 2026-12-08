@@ -1,6 +1,5 @@
 import mongoose from "mongoose";
 import ApiError from "../utils/ApiError.js";
-import ApiResponse from "../utils/ApiResponse.js";
 import { hashPassword } from "../utils/security.js";
 import { OrganisationSubAdmin } from "../models/OrganisationSubAdmin.js";
 
@@ -10,9 +9,10 @@ const serializeSubAdmin = (doc) => ({
   email: doc.email,
   organisation_admin_id: String(doc.organisation_admin_id),
   organisation_name: doc.organisation_name,
+  status: doc.is_active ? "active" : "blocked",
   is_active: doc.is_active,
   created_at: doc.created_at ? doc.created_at.toISOString() : new Date().toISOString(),
-  updated_at: doc.updated_at ? doc.updated_at.toISOString() : null,
+  updated_at: doc.updated_at ? doc.updated_at.toISOString() : new Date().toISOString(),
 });
 
 export const createSubAdmin = async (req, res) => {
@@ -39,7 +39,7 @@ export const createSubAdmin = async (req, res) => {
     is_active: true,
   });
 
-  return res.status(201).json(new ApiResponse("SubAdmin created successfully.", serializeSubAdmin(subadmin)));
+  return res.status(201).json(serializeSubAdmin(subadmin));
 };
 
 export const getAllSubAdmins = async (req, res) => {
@@ -49,7 +49,7 @@ export const getAllSubAdmins = async (req, res) => {
     organisation_admin_id: adminId,
   }).sort({ created_at: -1 });
 
-  return res.status(200).json(new ApiResponse("SubAdmins fetched successfully.", list.map(serializeSubAdmin)));
+  return res.status(200).json(list.map(serializeSubAdmin));
 };
 
 export const getSubAdmin = async (req, res) => {
@@ -67,7 +67,7 @@ export const getSubAdmin = async (req, res) => {
   if (!subadmin) {
     throw new ApiError(404, "SubAdmin not found.");
   }
-  return res.status(200).json(new ApiResponse("SubAdmin fetched successfully.", serializeSubAdmin(subadmin)));
+  return res.status(200).json(serializeSubAdmin(subadmin));
 };
 
 export const updateSubAdmin = async (req, res) => {
@@ -108,7 +108,7 @@ export const updateSubAdmin = async (req, res) => {
   }
 
   await subadmin.save();
-  return res.status(200).json(new ApiResponse("SubAdmin updated successfully.", serializeSubAdmin(subadmin)));
+  return res.status(200).json(serializeSubAdmin(subadmin));
 };
 
 export const deleteSubAdmin = async (req, res) => {
@@ -126,7 +126,7 @@ export const deleteSubAdmin = async (req, res) => {
   if (result.deletedCount === 0) {
     throw new ApiError(404, "SubAdmin not found.");
   }
-  return res.status(200).json(new ApiResponse("SubAdmin deleted successfully."));
+  return res.status(200).json({ message: "SubAdmin deleted successfully." });
 };
 
 export const blockSubAdmin = async (req, res) => {
@@ -145,7 +145,7 @@ export const blockSubAdmin = async (req, res) => {
   if (!subadmin) {
     throw new ApiError(404, "SubAdmin not found.");
   }
-  return res.status(200).json(new ApiResponse("SubAdmin blocked successfully.", serializeSubAdmin(subadmin)));
+  return res.status(200).json({ message: "SubAdmin blocked successfully.", subadmin: serializeSubAdmin(subadmin) });
 };
 
 export const unblockSubAdmin = async (req, res) => {
@@ -164,5 +164,5 @@ export const unblockSubAdmin = async (req, res) => {
   if (!subadmin) {
     throw new ApiError(404, "SubAdmin not found.");
   }
-  return res.status(200).json(new ApiResponse("SubAdmin unblocked successfully.", serializeSubAdmin(subadmin)));
+  return res.status(200).json({ message: "SubAdmin unblocked successfully.", subadmin: serializeSubAdmin(subadmin) });
 };

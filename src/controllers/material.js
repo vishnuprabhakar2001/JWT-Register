@@ -69,6 +69,7 @@ export const getAllMaterials = async (req, res) => {
   const list = await Material.find({ organisation_admin_id: adminId }).sort({ created_at: -1 });
 
   const data = list.map((m) => ({
+    id: String(m._id),
     material_id: String(m._id),
     material_title: m.material_title,
     file_name: m.file_name,
@@ -78,7 +79,12 @@ export const getAllMaterials = async (req, res) => {
     created_at: m.created_at,
   }));
 
-  return res.status(200).json(new ApiResponse("Materials fetched successfully.", data));
+  return res.status(200).json({
+    success: true,
+    message: "Materials fetched successfully.",
+    count: data.length,
+    data,
+  });
 };
 
 export const downloadMaterial = async (req, res) => {
@@ -148,6 +154,7 @@ export const getStudentMaterials = async (req, res) => {
   const list = await Material.find({ organisation_id: orgId }).sort({ created_at: -1 });
 
   const data = list.map((m) => ({
+    id: String(m._id),
     material_id: String(m._id),
     material_title: m.material_title,
     file_name: m.file_name,
@@ -157,7 +164,12 @@ export const getStudentMaterials = async (req, res) => {
     created_at: m.created_at,
   }));
 
-  return res.status(200).json(new ApiResponse("Materials fetched successfully.", data));
+  return res.status(200).json({
+    success: true,
+    message: "Materials fetched successfully.",
+    count: data.length,
+    data,
+  });
 };
 
 export const downloadStudentMaterial = async (req, res) => {

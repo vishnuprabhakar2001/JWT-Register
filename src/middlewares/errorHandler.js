@@ -31,8 +31,9 @@ export const errorHandler = (err, req, res, next) => {
   }
 
   return res.status(statusCode).json({
-    success: false,
+    detail: message,
     message,
+    success: false,
     data: null,
     ...extraData,
   });

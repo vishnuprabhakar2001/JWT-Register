@@ -10,8 +10,16 @@ import {
 
 const router = Router();
 
+const uploadReelMiddleware = (req, res, next) => {
+  memoryUpload.single("video_file")(req, res, (err) => {
+    if (err) return next(err);
+    if (req.file) return next();
+    memoryUpload.single("video")(req, res, next);
+  });
+};
+
 router.route("/add_reels")
-  .post(authenticateOrganisationActor, memoryUpload.single("video_file"), addReel);
+  .post(authenticateOrganisationActor, uploadReelMiddleware, addReel);
 
 router.route("/get_all_reels")
   .get(authenticateOrganisationActor, getAllReels);

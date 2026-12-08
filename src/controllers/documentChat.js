@@ -155,7 +155,15 @@ const sendDocumentChatMessageHelper = async (sessionId, userMessage, currentAdmi
   res.write(
     `event: message\ndata: ${JSON.stringify({
       type: "delta",
+      text: assistantResponse,
       content: assistantResponse,
+    })}\n\n`
+  );
+  res.write(
+    `event: message\ndata: ${JSON.stringify({
+      type: "sources",
+      items: assistantMsg.sources,
+      sources: assistantMsg.sources,
     })}\n\n`
   );
   res.write(

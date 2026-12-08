@@ -11,7 +11,7 @@ import {
 const router = Router();
 
 // Standard REST endpoints
-router.route("")
+router.route(["", "/"])
   .post(authenticateOrganisationActor, createGrade)
   .get(authenticateOrganisationActor, getAllGrades);
 

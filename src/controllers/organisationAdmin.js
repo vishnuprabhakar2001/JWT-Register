@@ -154,6 +154,7 @@ export const loginOrganisationSubadmin = async ({ email, password }) => {
   const refresh = await issueRefreshToken(String(subadmin._id), ROLE_SUBADMIN);
 
   return {
+    success: true,
     message: "SubAdmin login successful.",
     access_token: accessToken,
     refresh_token: refresh.refresh_token,
@@ -164,7 +165,7 @@ export const loginOrganisationSubadmin = async ({ email, password }) => {
       id: String(subadmin._id),
       name: subadmin.name,
       email: subadmin.email,
-      organisation_admin_id: subadmin.organisation_admin_id,
+      organisation_admin_id: String(subadmin.organisation_admin_id),
       organisation_name: subadmin.organisation_name,
       status: "active",
     },
@@ -188,11 +189,10 @@ export const loginOrganisationUser = async (req, res) => {
     result = await loginOrganisationAdmin({ email: normalizedEmail, password });
   }
 
-  const { message, ...rest } = result;
-  return res.status(200).json(new ApiResponse(message || "Login successful.", null, rest));
+  return res.status(200).json(result);
 };
 
 export const refreshOrganisationSession = async (req, res) => {
   const result = await refreshOrganisationSessionHelper(req.body?.refresh_token);
-  return res.status(200).json(new ApiResponse("Session refreshed successfully.", null, result));
+  return res.status(200).json(result);
 };

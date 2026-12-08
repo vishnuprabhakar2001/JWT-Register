@@ -8,7 +8,7 @@ import {
 
 const router = Router();
 
-router.route("")
+router.route(["", "/"])
   .post(authenticateOrganisationActor, assignTest)
   .get(authenticateOrganisationActor, getAllAssignedTests);
 

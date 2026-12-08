@@ -12,7 +12,7 @@ import {
 
 const router = Router();
 
-router.route("")
+router.route(["", "/"])
   .post(authenticateOrganisationAdmin, createSubAdmin)
   .get(authenticateOrganisationAdmin, getAllSubAdmins);
 
